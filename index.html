@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>SIRIUS AI — Веб-консоль</title>
+    <style>
+        body {
+            background: #0a0a0a;
+            color: #00ffcc;
+            font-family: 'Courier New', monospace;
+            margin: 0;
+            padding: 20px;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+        #header {
+            border-bottom: 2px solid #00ffcc;
+            padding-bottom: 10px;
+            margin-bottom: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        #logo {
+            font-size: 24px;
+            font-weight: bold;
+            color: #ff66ff;
+        }
+        #mode-indicator {
+            background: #1a1a1a;
+            padding: 8px 16px;
+            border: 1px solid #00ffcc;
+            border-radius: 4px;
+            font-size: 14px;
+        }
+        #chat {
+            flex: 1;
+            overflow-y: auto;
+            background: #111;
+            padding: 15px;
+            border: 1px solid #333;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            min-height: 300px;
+            max-height: 70vh;
+        }
+        .message {
+            margin: 8px 0;
+            padding: 8px 12px;
+            border-radius: 4px;
+            word-wrap: break-word;
+        }
+        .user {
+            color: #88ff88;
+            text-align: right;
+        }
+        .bot {
+            color: #88ddff;
+            text-align: left;
+        }
+        .system {
+            color: #aaaaaa;
+            font-style: italic;
+            text-align: center;
+        }
+        #input-area {
+            display: flex;
+            gap: 10px;
+        }
+        #input-area input {
+            flex: 1;
+            background: #1a1a1a;
+            border: 1px solid #00ffcc;
+            color: #00ffcc;
+            padding: 12px;
+            font-size: 16px;
+            border-radius: 4px;
+            outline: none;
+        }
+        #input-area input:focus {
+            border-color: #ff66ff;
+        }
+        #input-area button {
+            background: #00ffcc;
+            color: #0a0a0a;
+            border: none;
+            padding: 12px 24px;
+            font-weight: bold;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 16px;
+        }
+        #input-area button:hover {
+            background: #ff66ff;
+            color: #fff;
+        }
+        #controls {
+            display: flex;
+            gap: 15px;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+        #controls button {
+            background: #222;
+            color: #00ffcc;
+            border: 1px solid #00ffcc;
+            padding: 8px 16px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-family: inherit;
+        }
+        #controls button:hover {
+            background: #00ffcc;
+            color: #0a0a0a;
+        }
+        .footer {
+            margin-top: 10px;
+            text-align: center;
+            color: #555;
+            font-size: 12px;
+        }
+    </style>
+</head>
+<body>
+    <div id="header">
+        <div id="logo">⣿ SIRIUS PROJECT ⣿</div>
+        <div id="mode-indicator">Режим: <span id="mode-label">SIRIUS V2</span></div>
+    </div>
+
+    <div id="controls">
+        <button id="toggle-mode">Переключить режим</button>
+        <span style="color:#888; font-size:14px;">(SIRIUS V2 / Локальный)</span>
+    </div>
+
+    <div id="chat">
+        <div class="system">--- Добро пожаловать в SIRIUS AI ---</div>
+        <div class="system">Задайте любой вопрос. Напишите "помощь" для списка команд.</div>
+    </div>
+
+    <div id="input-area">
+        <input type="text" id="user-input" placeholder="Введите сообщение..." autofocus>
+        <button id="send-btn">Отправить</button>
+    </div>
+    <div class="footer">SIRIUS v1.0 | Создатель: HIM1K</div>
+
+    <script>
+        // ------------------------------------------------------------
+        //  УКАЗЫВАЕМ АДРЕС ВАШЕГО БЭКЕНДА
+        // ------------------------------------------------------------
+        const API_BASE = 'https://him1k.pythonanywhere.com';   // <-- ВАШ URL
+
+        const chatDiv = document.getElementById('chat');
+        const userInput = document.getElementById('user-input');
+        const sendBtn = document.getElementById('send-btn');
+        const modeLabel = document.getElementById('mode-label');
+        const toggleBtn = document.getElementById('toggle-mode');
+
+        let currentMode = 'openai';
+
+        function appendMessage(text, className) {
+            const div = document.createElement('div');
+            div.className = 'message ' + className;
+            div.textContent = text;
+            chatDiv.appendChild(div);
+            chatDiv.scrollTop = chatDiv.scrollHeight;
+        }
+
+        async function sendMessage() {
+            const msg = userInput.value.trim();
+            if (!msg) return;
+            appendMessage(msg, 'user');
+            userInput.value = '';
+            userInput.disabled = true;
+            sendBtn.disabled = true;
+
+            try {
+                const response = await fetch(`${API_BASE}/chat`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ message: msg, mode: currentMode })
+                });
+                const data = await response.json();
+                appendMessage(data.reply, 'bot');
+            } catch (e) {
+                appendMessage('Ошибка соединения с сервером', 'system');
+            } finally {
+                userInput.disabled = false;
+                sendBtn.disabled = false;
+                userInput.focus();
+            }
+        }
+
+        userInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') sendMessage();
+        });
+        sendBtn.addEventListener('click', sendMessage);
+
+        toggleBtn.addEventListener('click', async () => {
+            const newMode = currentMode === 'openai' ? 'local' : 'openai';
+            try {
+                const response = await fetch(`${API_BASE}/toggle`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ mode: newMode })
+                });
+                const data = await response.json();
+                currentMode = data.mode;
+                modeLabel.textContent = currentMode === 'openai' ? 'SIRIUS V2' : 'Локальный';
+                appendMessage('Режим переключён на ' + modeLabel.textContent, 'system');
+            } catch (e) {
+                appendMessage('Ошибка переключения режима', 'system');
+            }
+        });
+
+        window.onload = async () => {
+            try {
+                const response = await fetch(`${API_BASE}/status`);
+                const data = await response.json();
+                currentMode = data.mode;
+                modeLabel.textContent = currentMode === 'openai' ? 'SIRIUS V2' : 'Локальный';
+            } catch (e) { /* ignore */ }
+        };
+    </script>
+</body>
+</html>
